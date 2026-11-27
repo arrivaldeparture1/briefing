@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101d35">
+<title>Flight Briefing Assistant</title>
+<style>
+:root{--navy:#101d35;--gold:#d8b56b;--paper:#f7f4ed;--ink:#172238}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(120deg,#101d35,#243958);color:#fff;padding:24px max(18px,calc((100% - 1050px)/2));border-bottom:3px solid var(--gold)}
+.kicker{color:var(--gold);font-size:11px;letter-spacing:2px;font-weight:700}h1{font:600 30px Georgia,serif;margin:5px 0}.sub{color:#d9e0e9}
+main{max-width:1050px;margin:20px auto;padding:0 14px}.panel,.note{background:#fff;border:1px solid #e5e0d5;border-radius:12px;padding:16px;margin-bottom:14px}
+.note{border-left:4px solid var(--gold);font-size:13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+h2{font-size:16px;color:var(--navy);margin:0 0 5px}.hint{font-size:12px;color:#718096;margin:0 0 10px}
+textarea{width:100%;min-height:160px;border:1px solid #d9dce2;border-radius:9px;padding:11px;font:13px/1.5 ui-monospace,monospace;resize:vertical}
+input[type=file],input[type=text]{width:100%;padding:12px;border:1px solid #d9dce2;border-radius:9px;background:#fff}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin:15px 0}.btn{border:0;border-radius:9px;padding:12px 16px;font-weight:700;cursor:pointer}
+.gold{background:var(--gold);color:#18243a}.dark{background:var(--navy);color:#fff}.light{background:#ebe8e0;color:#172238}
+#status{font-size:12px;color:#718096;align-self:center}.out{white-space:pre-wrap;background:var(--navy);color:#f8f5ed;padding:17px;border-radius:11px;min-height:180px;font:13px/1.65 ui-monospace,monospace;overflow-wrap:anywhere}
+details{margin-top:10px}.preview{max-height:260px;overflow:auto;background:#f7f7f5;border:1px solid #e5e0d5;border-radius:8px;padding:10px;white-space:pre-wrap;font:12px/1.45 monospace}
+@media(max-width:700px){.grid{grid-template-columns:1fr}h1{font-size:26px}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+<header><div class="kicker">PERSONAL GRO TOOL · MALDIVES</div><h1>Flight Briefing Assistant</h1><div class="sub">Jawakara + Nala · Arrivals and departures · WhatsApp-ready</div></header>
+<main>
+<div class="note"><b>Privacy:</b> This page processes the PDF and pasted TMA text in your browser. It does not send guest details to a database. Nothing is saved after you clear the page or close it. Always check the extracted Jawa News text and the final briefing before sharing.</div>
+
+<section class="panel">
+<h2>01 · Today's Jawa News PDF</h2>
+<p class="hint">Upload the daily PDF. The tool extracts selectable text for reference. Because the PDF uses complex tables, verify the extracted text and manually correct it if rows or columns are not preserved.</p>
+<input id="pdfFile" type="file" accept=".pdf,application/pdf">
+<p id="pdfStatus" class="hint">No PDF selected.</p>
+<textarea id="jawaNews" placeholder="Extracted Jawa News text will appear here. You can also paste text manually."></textarea>
+<details><summary class="hint">Show extracted text preview</summary><div id="pdfPreview" class="preview">No PDF extracted yet.</div></details>
+</section>
+
+<div class="grid">
+<section class="panel"><h2>02 · Jawakara – Arrivals</h2><p class="hint">Paste the complete TMA Arrival text for Jawakara.</p><textarea id="jwkArr" placeholder="Arrival&#10;Flight No.&#10;FLT...&#10;Routing&#10;MLE - JWK ...&#10;Timings&#10;STD / STA&#10;Passengers table..."></textarea></section>
+<section class="panel"><h2>03 · Jawakara – Departures</h2><p class="hint">Paste the complete TMA Departure text for Jawakara.</p><textarea id="jwkDep" placeholder="Departure&#10;Flight No.&#10;...&#10;Passengers table..."></textarea></section>
+<section class="panel"><h2>04 · Nala – Arrivals</h2><p class="hint">Paste the complete TMA Arrival text for Nala. Output will show names and PAX only.</p><textarea id="nalaArr" placeholder="Arrival&#10;Flight No.&#10;...&#10;Passengers table..."></textarea></section>
+<section class="panel"><h2>05 · Nala – Departures</h2><p class="hint">Paste the complete TMA Departure text for Nala. Output will show names and PAX only.</p><textarea id="nalaDep" placeholder="Departure&#10;Flight No.&#10;...&#10;Passengers table..."></textarea></section>
+</div>
+<section class="panel"><h2>06 · Prepared by</h2><input id="preparedBy" type="text" placeholder="Enter receptionist name"></section>
+<div class="actions"><button class="btn gold" id="generate">Generate briefing</button><button class="btn dark" id="copy">Copy WhatsApp text</button><button class="btn light" id="clear">Clear today's data</button><span id="status">Ready · Nothing is stored</span></div>
+<section class="panel"><h2>07 · WhatsApp briefing preview</h2><p class="hint">Review flight details, passenger names, PAX totals, villa/GRO matches and any warnings before sending.</p><div id="output" class="out">Your briefing will appear here.</div></section>
+</main>
+<script>
+if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const $=id=>document.getElementById(id);
+const norm=s=>(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+
+$('pdfFile').addEventListener('change',async e=>{
+ const file=e.target.files[0]; if(!file)return;
+ $('pdfStatus').textContent='Reading PDF…';
+ try{
+  if(!window.pdfjsLib)throw new Error('PDF reader did not load. Check your internet connection and reload.');
+  const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  let all='';
+  for(let p=1;p<=pdf.numPages;p++){
+   const page=await pdf.getPage(p),content=await page.getTextContent();
+   // Group text items by approximate baseline to avoid flattening every table row into one line.
+   const items=content.items.filter(x=>x.str&&x.str.trim()).map(x=>({t:x.str.trim(),x:x.transform[4],y:x.transform[5]}));
+   const rows=[];
+   for(const it of items){
+    let row=rows.find(r=>Math.abs(r.y-it.y)<3);
+    if(!row){row={y:it.y,items:[]};rows.push(row);}
+    row.items.push(it);
+   }
+   rows.sort((a,b)=>b.y-a.y);
+   all+='\n\n===== PAGE '+p+' =====\n'+rows.map(r=>r.items.sort((a,b)=>a.x-b.x).map(x=>x.t).join(' | ')).join('\n');
+  }
+  $('jawaNews').value=all;
+  $('pdfPreview').textContent=all.slice(0,18000);
+  $('pdfStatus').textContent='Extracted text from '+pdf.numPages+' page(s). Please inspect the table rows and columns.';
+ }catch(err){$('pdfStatus').textContent='Could not read PDF: '+err.message;}
+});
+
+function parseTma(raw){
+ const text=raw||'';
+ const get=(re,def='Not detected')=>{const m=text.match(re);return m?m[1].trim():def;};
+ const flight=get(/Flight\s*No\.?\s*[\r\n:|]*\s*([A-Z0-9-]+)/i);
+ const route=get(/Routing\s*[\r\n:|]*\s*([A-Z]{3}(?:\s*[-–>]\s*[A-Z]{3})+)/i);
+ const sta=get(/\bSTA\s*:\s*([0-2]?\d:[0-5]\d)/i);
+ const std=get(/\bSTD\s*:\s*([0-2]?\d:[0-5]\d)/i);
+ const time=sta!=='Not detected'?sta:std;
+ const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ const rows=[]; let headerAt=-1,headers=[];
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i];
+  if(/PAX\s*NO\.?\s+NAME\s+PAX\s+TYPE/i.test(line)||(/PAX\s*NO/i.test(line)&&/\bNAME\b/i.test(line)&&/\bRESORT\b/i.test(line))){headerAt=i;headers=line.split(/\t+|\s{2,}|\s*\|\s*/).map(x=>x.trim().toUpperCase());break;}
+ }
+ if(headerAt>=0){
+  const idx=(re)=>headers.findIndex(h=>re.test(h));
+  const nameI=idx(/^NAME$/), resortI=idx(/^RESORT$/), vipI=idx(/^VIP$/), roomI=idx(/^ROOM\s*NO/);
+  for(const line of lines.slice(headerAt+1)){
+   let cols=line.includes('\t')?line.split('\t').map(x=>x.trim()):line.split(/\s{2,}|\s*\|\s*/).map(x=>x.trim());
+   if(!/^\d+$/.test(cols[0]||''))continue;
+   let name=nameI>=0?cols[nameI]:null;
+   if(!name && cols.length>=4){
+    const m=line.match(/^\d+\s+\d+\s+(.+?)\s+(MALE|FEMALE|CHILD|INFANT|ADULT|NORMAL|VIP)\b/i);
+    if(m)name=m[1].trim();
+   }
+   if(!name)continue;
+   rows.push({name,resort:resortI>=0?(cols[resortI]||''):'',vip:vipI>=0?(cols[vipI]||''):'',room:roomI>=0?(cols[roomI]||''):'',source:line});
+  }
+ }
+ // Fallback for TMA copy where columns are separated by single spaces.
+ if(!rows.length){
+  for(const line of lines){
+   const m=line.match(/^\s*\d+\s+\d+\s+([A-Z][A-Z .'-]{2,}?)\s+(?:MALE|FEMALE|CHILD|INFANT|ADULT)\b/i);
+   if(m)rows.push({name:m[1].trim(),resort:'',vip:'',room:'',source:line});
+  }
+ }
+ const unique=[];const seen=new Set();
+ for(const r of rows){const k=norm(r.name);if(k&&!seen.has(k)){seen.add(k);unique.push(r);}}
+ const explicitPax=get(/(?:Total\s*)?Passengers?\s*[:=]\s*(\d+)/i,get(/\bTotal\s*PAX\s*[:=]?\s*(\d+)/i,''));
+ const pax=explicitPax!==''?Number(explicitPax):(unique.length||null);
+ return {flight,route,time,rows:unique,pax};
+}
+
+function villaType(n){
+ const ranges=[
+ ['MBV',[[101,123],[250,288],[226,243]]],['MBP',[[124,153],[194,225]]],
+ ['MWP',[[154,193]]],['MTBP',[[290,309]]],['DBV',[[74,88]]],
+ ['DBP',[[11,27],[58,73]]],['DTB',[[1,10]]]
+ ];
+ for(const [type,rs] of ranges)for(const [a,b] of rs)if(n>=a&&n<=b)return type;
+ return '';
+}
+function parseJawaNews(text){
+ // Conservative line-based lookup: only accepts a villa/room number and a guest name on the same or adjacent lines.
+ // Uncertain matches are deliberately left for manual review.
+ const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean), records=[];
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i];
+  const m=line.match(/\b(?:VILLA|ROOM)?\s*#?\s*(\d{1,3})\b/);
+  if(!m)continue;
+  const room=Number(m[1]),type=villaType(room);if(!type)continue;
+  const window=lines.slice(Math.max(0,i-1),Math.min(lines.length,i+3)).join(' | ');
+  const names=[...window.matchAll(/\b([A-Z][A-Z'-]{1,}(?:\s+[A-Z][A-Z'-]{1,}){1,3})\b/g)]
+   .map(x=>x[1]).filter(x=>!/(MABIN|DHERU|VILLA|BEACH|POOL|WATER|ARRIVAL|DEPARTURE|GUEST|ROOM|GRO|HOST|VIP|REPEATER|CELEBRATION|JAWAKARA)/.test(x));
+  const gm=window.match(/(?:GRO|ISLAND HOST|HOST)\s*[:\-]?\s*([A-Z][A-Za-z .'-]{1,30})/i);
+  const vm=window.match(/\bVIP(?:\s*[:\-]?\s*([A-Z0-9 -]+))?/i);
+  if(names.length)records.push({room,type,names:[...new Set(names)],gro:gm?gm[1].trim():'',vip:vm?(vm[1]||'VIP'):'',raw:window});
+ }
+ return records;
+}
+function matchGuest(name,records){
+ const n=norm(name);
+ return records.filter(r=>r.names.some(x=>norm(x)===n));
+}
+function generate(){
+ const newsText=$('jawaNews').value, newsRecords=parseJawaNews(newsText);
+ const sections=[
+  {title:'🛬 ARR JWK',id:'jwkArr',resort:'JWK',kind:'ARR'},
+  {title:'🛬 ARR NALA',id:'nalaArr',resort:'NALA',kind:'ARR'},
+  {title:'🛫 DEP JWK',id:'jwkDep',resort:'JWK',kind:'DEP'},
+  {title:'🛫 DEP NALA',id:'nalaDep',resort:'NALA',kind:'DEP'}
+ ];
+ const parsed=sections.map(s=>({...s,data:parseTma($(s.id).value)})).filter(s=>$(s.id).value.trim());
+ const warnings=[];
+ const allFlights=parsed.map(s=>s.data.flight).filter(x=>x!=='Not detected');
+ const mainFlight=allFlights[0]||'NOT DETECTED';
+ const mainRoute=parsed.map(s=>s.data.route).find(x=>x!=='Not detected')||'NOT DETECTED';
+ const arrivalTime=parsed.find(s=>s.kind==='ARR'&&s.data.time!=='Not detected')?.data.time||'NOT DETECTED';
+ let out='✈️ FLIGHT NUMBER: '+mainFlight+'\nFLIGHT ROUTE: '+mainRoute+'\nARRIVALS TIME: '+arrivalTime+'\n\n';
+ for(const sec of sections){
+  const s=parsed.find(x=>x.id===sec.id);
+  if(!s)continue;
+  out+=sec.title+'\nTotal Pax: '+(s.data.pax===null?'Not detected':s.data.pax)+'\n';
+  if(!s.data.rows.length){out+='⚠ Passenger names not detected. Please check the pasted TMA text.\n';warnings.push(sec.title+': passenger rows not detected.');}
+  else if(sec.resort==='NALA'){
+   out+=s.data.rows.map(r=>'• '+r.name).join('\n')+'\n';
+  }else{
+   out+=s.data.rows.map(r=>{
+    const matches=matchGuest(r.name,newsRecords);
+    if(matches.length!==1){warnings.push(r.name+': no exact, unique Jawa News match.');return '⚠ '+r.name+' – ROOM/GRO/VIP MATCH NEEDS MANUAL CHECK';}
+    const g=matches[0],service=g.type;
+    const vip=r.vip&&r.vip.trim()?r.vip.trim():g.vip;
+    return '• '+(r.room||g.room)+' ('+service+') – '+r.name+' – GRO: '+(g.gro||'Not found in extracted text')+(vip?' – VIP: '+vip:'');
+   }).join('\n')+'\n';
+  }
+  out+='\n';
+ }
+ if(!parsed.length)out+='⚠ Paste at least one TMA dataset to generate a briefing.\n\n';
+ if(warnings.length)out+='⚠️ REVIEW REQUIRED\n'+[...new Set(warnings)].map(w=>'• '+w).join('\n')+'\n\n';
+ out+='━━━━━━━━━━━━━━━━\n\nPrepared by: '+($('preparedBy').value.trim()||'Receptionist Name');
+ $('output').textContent=out;
+ $('status').textContent='Generated · '+newsRecords.length+' possible Jawa News room records · '+warnings.length+' match warning(s).';
+}
+$('generate').addEventListener('click',generate);
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('output').textContent);$('status').textContent='Copied. Ready to paste into WhatsApp.';}catch(e){$('status').textContent='Clipboard unavailable. Select the preview text and copy it.';}});
+$('clear').addEventListener('click',()=>{['jawaNews','jwkArr','jwkDep','nalaArr','nalaDep','preparedBy'].forEach(id=>$(id).value='');$('pdfFile').value='';$('pdfPreview').textContent='No PDF extracted yet.';$('pdfStatus').textContent='No PDF selected.';$('output').textContent='Your briefing will appear here.';$('status').textContent='Cleared · Nothing is stored';});
+</script>
+</body>
+</html>
