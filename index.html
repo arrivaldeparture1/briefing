@@ -1,0 +1,542 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102b35">
+<title>JAWA NEWS Generator</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f4;color:#18333a;font-family:Arial,sans-serif}
+header{background:#102b35;color:white;padding:22px 16px}
+header h1{margin:0;font-size:23px}
+header p{color:#c8d8d5;font-size:13px}
+main{max-width:850px;margin:18px auto;padding:0 12px 40px}
+.card{background:white;border:1px solid #dce6e3;border-radius:13px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 12px}
+p{font-size:13px;color:#667b80}
+label{display:block;font-weight:bold;font-size:13px;margin:10px 0 6px}
+input[type=file],input[type=text],textarea{
+width:100%;padding:11px;border:1px solid #cbd9d6;
+border-radius:8px;font-size:14px;background:white
+}
+textarea{min-height:100px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.upload{border:1px dashed #a9bfba;border-radius:9px;padding:12px}
+.upload strong{display:block;margin-bottom:8px}
+button{background:#126b61;color:white;border:0;padding:12px 16px;
+border-radius:8px;font-weight:bold;font-size:14px;cursor:pointer}
+button.secondary{background:#e8f0ee;color:#18333a}
+button:disabled{opacity:.5}
+.actions{display:flex;gap:9px;flex-wrap:wrap}
+.status{background:#eaf4f1;padding:11px;border-radius:8px;font-size:13px}
+.warning{background:#fff3d8;padding:11px;border-radius:8px;font-size:13px}
+.output{white-space:pre-wrap;overflow-wrap:anywhere;background:#102b35;
+color:white;padding:14px;border-radius:9px;font:14px/1.55 monospace}
+.small{font-size:12px;color:#667b80}
+@media(max-width:550px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+
+<body>
+<header>
+<h1>JAWA NEWS Generator</h1>
+<p>Jawakara & Nala · Arrival and Departure Messages</p>
+</header>
+
+<main>
+
+<div class="card">
+<h2>1. JAWA NEWS PDF</h2>
+<p>Upload today's guest records. This PDF provides room numbers, guest details, GRO assignments and VIP notes.</p>
+<input type="file" id="pdfFile" accept=".pdf,application/pdf">
+<div id="pdfStatus" class="small">No PDF uploaded.</div>
+</div>
+
+<div class="card">
+<h2>2. TMA Screenshots</h2>
+<p>Upload all screenshots into their correct categories.</p>
+
+<div class="grid">
+<div class="upload">
+<strong>Jawakara ARR</strong>
+<input type="file" id="jArr" accept="image/*" multiple>
+</div>
+
+<div class="upload">
+<strong>Nala ARR</strong>
+<input type="file" id="nArr" accept="image/*" multiple>
+</div>
+
+<div class="upload">
+<strong>Jawakara DEP</strong>
+<input type="file" id="jDep" accept="image/*" multiple>
+</div>
+
+<div class="upload">
+<strong>Nala DEP</strong>
+<input type="file" id="nDep" accept="image/*" multiple>
+</div>
+</div>
+</div>
+
+<div class="card">
+<h2>3. Prepared By</h2>
+<input type="text" id="preparedBy" value="Hiyad" placeholder="Staff name">
+</div>
+
+<div class="card">
+<h2>4. Generate Messages</h2>
+<div class="actions">
+<button id="generate">Generate WhatsApp Messages</button>
+<button class="secondary" id="clear">Clear All</button>
+</div>
+<div id="status" class="status" style="margin-top:12px">
+Ready. Upload your files.
+</div>
+</div>
+
+<div id="results"></div>
+
+<div class="card">
+<h2>Manual PDF Text (Optional)</h2>
+<p>If your PDF is scanned and cannot be read automatically, paste its copied text here. Include room numbers, guest names, GRO and VIP notes.</p>
+<textarea id="manualText" placeholder="Paste JAWA NEWS guest record text here..."></textarea>
+</div>
+
+</main>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+const $ = id => document.getElementById(id);
+
+let pdfText = "";
+
+function clean(text){
+ return (text || "")
+ .normalize("NFD")
+ .replace(/[\u0300-\u036f]/g,"")
+ .toUpperCase()
+ .replace(/[^A-Z0-9 ]/g," ")
+ .replace(/\s+/g," ")
+ .trim();
+}
+
+function normalizeName(text){
+ return clean(text).replace(
+ /\b(MR|MRS|MS|MISS|MSTR|MASTER|INF|INFANT|DR)\b/g,""
+ ).trim();
+}
+
+function escapeHTML(text){
+ return String(text).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+/* PDF TEXT EXTRACTION */
+
+async function readPDF(file){
+ const buffer = await file.arrayBuffer();
+ const pdf = await pdfjsLib.getDocument({data:buffer}).promise;
+ let pages=[];
+
+ for(let p=1;p<=pdf.numPages;p++){
+  const page=await pdf.getPage(p);
+  const content=await page.getTextContent();
+
+  let lines=[];
+  let lastY=null;
+  let line="";
+
+  for(const item of content.items){
+   const y=item.transform ? Math.round(item.transform[5]) : null;
+
+   if(lastY!==null && y!==null && Math.abs(y-lastY)>3){
+    if(line.trim()) lines.push(line.trim());
+    line="";
+   }
+
+   line += item.str+" ";
+   lastY=y;
+  }
+
+  if(line.trim()) lines.push(line.trim());
+  pages.push(lines.join("\n"));
+ }
+
+ return pages.join("\n");
+}
+
+$("pdfFile").addEventListener("change",async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+
+ $("pdfStatus").textContent="Reading PDF...";
+
+ try{
+  pdfText=await readPDF(file);
+  $("pdfStatus").textContent=
+  "PDF loaded: "+pdfText.length+" characters.";
+ }catch(err){
+  $("pdfStatus").textContent=
+  "PDF reading failed. If scanned, use the Manual PDF Text area.";
+ }
+});
+
+/* GUEST RECORD PARSING */
+
+function parseGuestRecords(text){
+ const lines=text.split(/\n/).map(x=>x.trim()).filter(Boolean);
+ let records=[];
+
+ const roomRegex=
+ /\b(MBP|MBV|DWP|DWB|OWP|OWB|WBP|WBV)\s*[-]?\s*(\d{2,4})\b/i;
+
+ for(let i=0;i<lines.length;i++){
+  const match=lines[i].match(roomRegex);
+  if(!match)continue;
+
+  const room=match[1].toUpperCase()+" "+match[2];
+
+  const block=lines.slice(
+   Math.max(0,i-1),
+   Math.min(lines.length,i+5)
+  ).join(" ");
+
+  let vip=/\bVIP\b/i.test(block);
+
+  let gro="";
+
+  const groMatch=block.match(
+   /(?:GRO|GUEST RELATION)\s*[:\-]?\s*([A-Z][A-Z .'-]{2,35})/i
+  );
+
+  if(groMatch)gro=groMatch[1].trim();
+
+  records.push({room,block,vip,gro});
+ }
+
+ return records;
+}
+
+/* MATCHING */
+
+function matchRecord(name,records){
+ const tokens=normalizeName(name)
+ .split(" ")
+ .filter(x=>x.length>2);
+
+ let best=null;
+ let bestScore=0;
+
+ for(const record of records){
+  const recordText=normalizeName(record.block);
+
+  const hits=tokens.filter(token=>
+   recordText.includes(token)
+  ).length;
+
+  const score=hits/Math.max(tokens.length,1);
+
+  if(score>bestScore){
+   bestScore=score;
+   best=record;
+  }
+ }
+
+ return bestScore>=0.75 ? best : null;
+}
+
+/* TMA OCR */
+
+async function readImages(files,label){
+ let text=[];
+
+ for(const file of files){
+  $("status").textContent="Reading "+label+"...";
+
+  const result=await Tesseract.recognize(
+   file,
+   "eng",
+   {
+    logger:m=>{
+     if(m.status==="recognizing text"){
+      $("status").textContent=
+      "Reading "+label+": "+
+      Math.round((m.progress||0)*100)+"%";
+     }
+    }
+   }
+  );
+
+  text.push(result.data.text);
+ }
+
+ return text.join("\n");
+}
+
+/* PASSENGER EXTRACTION */
+
+function extractPassengers(text){
+ let names=[];
+
+ const lines=text.split(/\n/);
+
+ for(let line of lines){
+  line=line.replace(/\s+/g," ").trim();
+
+  let match=line.match(
+   /(?:^|\s)\d{1,3}\s+(?:\d{5,8}\s+)?([A-Z][A-Z'-]+(?:\s+[A-Z][A-Z'-]+){1,4})(?=\s+(?:MALE|FEMALE|CHILD|INFANT|NORMAL|FARE|INVOICE|FOC)\b)/i
+  );
+
+  if(match){
+   names.push(match[1].trim());
+  }
+ }
+
+ if(!names.length){
+  for(let line of lines){
+   line=line.trim().replace(/\s+/g," ");
+
+   if(
+    /^[A-Z][A-Z'-]+(?:\s+[A-Z][A-Z'-]+){1,4}$/.test(line) &&
+    !/(SCHEDULE|FLIGHTS|PASSENGERS|LUGGAGE|AIRCRAFT|ROUTING|TIMINGS|DATE|ARRIVAL|DEPARTURE)/.test(line)
+   ){
+    names.push(line);
+   }
+  }
+ }
+
+ return [...new Set(names)];
+}
+
+/* FLIGHT IDENTIFICATION */
+
+function getFlight(text){
+ let flightNumber="UNKNOWN";
+ let aircraft="";
+ let time="";
+ let route="MLE-JWK-MLE";
+
+ const routeMatch=text.match(
+  /\bMLE\s*[-–]\s*(JWK|NALR|NALA)\s*[-–]\s*MLE\b/i
+ );
+
+ if(routeMatch){
+  route="MLE-"+(routeMatch[1].toUpperCase()==="NALR"?"JWK":routeMatch[1].toUpperCase())+"-MLE";
+ }
+
+ const timeMatch=text.match(
+  /\b(?:ETA|ETD|STA|STD)\s*(?:VARI)?\s*@?\s*(\d{1,2}:\d{2})/i
+ );
+
+ if(timeMatch)time=timeMatch[1];
+
+ const flightMatch=text.match(
+  /\b(?:FLT|FLIGHT)\s*[-:]?\s*(\d{3,5})\b/i
+ );
+
+ if(flightMatch){
+  flightNumber=flightMatch[1];
+  if(flightNumber.length>3)flightNumber=flightNumber.slice(-3);
+ }
+
+ const aircraftMatch=text.match(
+  /\b(?:FLT\s*[-:]?\s*\d{3,5}\s*)\(([A-Z]{3,5})\)/i
+ );
+
+ if(aircraftMatch)aircraft=aircraftMatch[1];
+
+ return {
+  number:flightNumber,
+  aircraft,
+  time,
+  route,
+  header:
+  "ARR / DEP FLT-"+flightNumber+
+  (aircraft?"("+aircraft+")":"")+
+  (time?" ETA VARI @"+time:"")
+ };
+}
+
+/* MESSAGE FORMATTING */
+
+function formatJawakara(names,records){
+ let output="";
+
+ for(const name of names){
+  const record=matchRecord(name,records);
+
+  if(!record){
+   output+="[CHECK NAME: "+name+"]\n";
+   continue;
+  }
+
+  output+=record.room+" - "+name;
+
+  if(record.vip)output+=" (VIP)";
+
+  if(record.gro){
+   output+=" @⁨"+record.gro+" GRO⁩";
+  }else{
+   output+=" [CHECK GRO]";
+  }
+
+  output+="\n\n";
+ }
+
+ return output;
+}
+
+function buildMessage(flight,parts,records,prepared){
+ let message=flight.header+"\n\n";
+ message+=flight.route+"\n\n";
+
+ if(parts.jArr.length){
+  message+="ARR: "+parts.jArr.length+"PAX\n\n";
+  message+=formatJawakara(parts.jArr,records);
+ }
+
+ if(parts.nArr.length){
+  message+="-NALA ARR-\n";
+  message+=parts.nArr.join("\n")+"\n\n";
+ }
+
+ if(parts.jDep.length){
+  message+="DEP : "+parts.jDep.length+"PAX\n\n";
+  message+=formatJawakara(parts.jDep,records);
+ }
+
+ if(parts.nDep.length){
+  message+="NALA DEP : "+parts.nDep.length+"PAX\n";
+  message+=parts.nDep.join("\n")+"\n\n";
+ }
+
+ message+="-"+(prepared||"Prepared By")+"-";
+
+ return message;
+}
+
+/* GENERATION */
+
+$("generate").addEventListener("click",async()=>{
+ $("generate").disabled=true;
+ $("results").innerHTML="";
+
+ try{
+  const source=pdfText+"\n"+$("manualText").value;
+  const records=parseGuestRecords(source);
+
+  const parts={
+   jArr:[],
+   nArr:[],
+   jDep:[],
+   nDep:[]
+  };
+
+  const groups=[
+   ["jArr","Jawakara ARR"],
+   ["nArr","Nala ARR"],
+   ["jDep","Jawakara DEP"],
+   ["nDep","Nala DEP"]
+  ];
+
+  let allTexts=[];
+
+  for(const [id,label] of groups){
+   const files=[...$(id).files];
+
+   if(files.length){
+    const text=await readImages(files,label);
+    allTexts.push(text);
+    parts[id]=extractPassengers(text);
+   }
+  }
+
+  const flight=getFlight(allTexts.join("\n"));
+
+  const message=buildMessage(
+   flight,
+   parts,
+   records,
+   $("preparedBy").value.trim()
+  );
+
+  const jawakaraNames=parts.jArr.concat(parts.jDep);
+
+  const unmatched=jawakaraNames.filter(
+   name=>!matchRecord(name,records)
+  );
+
+  const warning=unmatched.length
+   ?'<div class="warning">Review required. These Jawakara names did not match confidently: '+escapeHTML(unmatched.join(", "))+'. Check their room numbers, GRO assignments and VIP notes before sending.</div>'
+   :'<div class="status">Name matching completed. Still verify villa, GRO and VIP details against the source PDF.</div>';
+
+  $("results").innerHTML=
+  '<div class="card">'+
+  '<h2>Generated WhatsApp Message</h2>'+
+  warning+
+  '<div class="output" id="messageOutput">'+
+  escapeHTML(message)+
+  '</div>'+
+  '<div class="actions" style="margin-top:12px">'+
+  '<button id="copyMessage">Copy Message</button>'+
+  '</div>'+
+  '</div>';
+
+  $("copyMessage").onclick=async()=>{
+   try{
+    await navigator.clipboard.writeText(message);
+    $("copyMessage").textContent="Copied!";
+   }catch(e){
+    const area=document.createElement("textarea");
+    area.value=message;
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand("copy");
+    area.remove();
+    $("copyMessage").textContent="Copied!";
+   }
+  };
+
+  $("status").textContent=
+  "Finished. Jawakara ARR: "+parts.jArr.length+
+  " · Nala ARR: "+parts.nArr.length+
+  " · Jawakara DEP: "+parts.jDep.length+
+  " · Nala DEP: "+parts.nDep.length+
+  " · PDF room records detected: "+records.length;
+
+ }catch(error){
+  $("status").textContent="Error: "+error.message;
+ }
+
+ $("generate").disabled=false;
+});
+
+/* CLEAR */
+
+$("clear").onclick=()=>{
+ ["pdfFile","jArr","nArr","jDep","nDep"].forEach(id=>{
+  $(id).value="";
+ });
+
+ $("manualText").value="";
+ $("preparedBy").value="Hiyad";
+ pdfText="";
+ $("pdfStatus").textContent="No PDF uploaded.";
+ $("results").innerHTML="";
+ $("status").textContent="Ready for new files.";
+};
+</script>
+</body>
+</html>
+
