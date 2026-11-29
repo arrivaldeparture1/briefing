@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172b27">
+<title>TMW Flight Message Builder</title>
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#172b27;--muted:#6d7974;--line:#dfe5df;--green:#234d3e;--green2:#316b54;--gold:#c8a66a;--soft:#eaf1ec;--red:#a63c36}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}button,input,textarea,select{font:inherit}header{background:linear-gradient(120deg,#142922,#315343);color:white;padding:20px clamp(16px,4vw,42px);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.brand{display:flex;gap:12px;align-items:center}.logo{width:44px;height:44px;border:1px solid #b6c8ba;border-radius:13px;display:grid;place-items:center;color:#e6c88f;font-weight:800;font-size:19px}.brand h1{font-size:20px;margin:0;font-weight:750;letter-spacing:.1px}.brand p{margin:2px 0 0;color:#d2ded5;font-size:12px}.top-tag{border:1px solid #688272;border-radius:30px;padding:7px 12px;color:#e5eee7;font-size:12px}.wrap{max-width:1200px;margin:0 auto;padding:22px clamp(12px,3vw,28px) 40px}.intro{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:18px}.intro h2{margin:0 0 5px;font-size:23px;letter-spacing:-.4px}.intro p{margin:0;color:var(--muted);max-width:680px}.step{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 20px}.step span{background:#e7ece7;color:#4e6357;border-radius:24px;padding:7px 11px;font-size:12px;font-weight:650}.step span b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#fff;margin-right:5px;font-size:11px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 4px 14px rgba(28,47,36,.035);min-width:0}.cardhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}.cardhead h3{margin:0;font-size:16px}.cardhead p{margin:4px 0 0;color:var(--muted);font-size:12px}.pill{font-size:11px;font-weight:750;padding:5px 9px;border-radius:20px;background:var(--soft);color:var(--green);white-space:nowrap}.pill.nala{background:#f1ede3;color:#766039}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.field label{font-weight:700;font-size:12px;color:#53635a}.field input,.field textarea,.field select{width:100%;border:1px solid #d8e0d9;border-radius:10px;background:#fbfcfa;padding:11px 12px;color:var(--ink);outline:none}.field input:focus,.field textarea:focus{border-color:#729b82;box-shadow:0 0 0 3px #e6f0e8}.field textarea{min-height:160px;resize:vertical;line-height:1.55}.field textarea.small{min-height:82px}.hint{color:var(--muted);font-size:11px;margin-top:-3px}.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.upload{border:1px dashed #b8c8bc;border-radius:11px;background:#f8faf7;padding:12px}.upload input{width:100%;font-size:12px}.upload .fileinfo{font-size:11px;color:var(--muted);margin-top:7px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.btn{border:0;border-radius:10px;padding:12px 16px;font-weight:750;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:7px}.btn.primary{background:var(--green);color:white}.btn.secondary{background:#e8eee9;color:var(--green)}.btn.outline{background:white;border:1px solid var(--line);color:var(--ink)}.btn.danger{background:#f8e9e7;color:var(--red)}.btn:active{transform:translateY(1px)}.preview{margin-top:18px}.previewtop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.previewtop h3{margin:0;font-size:17px}.counts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.count{background:#f1f4f0;border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12px;color:#52635a}.count strong{color:var(--ink)}#output{white-space:pre-wrap;overflow-wrap:anywhere;background:#fbfcfa;border:1px solid var(--line);border-radius:12px;padding:16px;min-height:220px;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;color:#172b27}.status{font-size:12px;color:var(--muted);margin-top:10px}.warning{color:#8b5d1c;background:#fff6e5;border:1px solid #f0dfb8;padding:10px 12px;border-radius:10px;font-size:12px;margin-top:12px}.footer{text-align:center;color:#8b9690;font-size:11px;margin-top:20px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.intro{display:block}.intro h2{font-size:21px}.card{padding:15px}.field textarea{min-height:145px}.row{grid-template-columns:1fr 1fr}.actions .btn{flex:1 1 calc(50% - 8px)}.previewtop .btn{width:100%}header{padding:16px}.top-tag{display:none}}
+@media(max-width:420px){.row{grid-template-columns:1fr}.actions .btn{flex:1 1 100%}.brand h1{font-size:18px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><div class="logo">T</div><div><h1>TMW Flight Message Builder</h1><p>Jawakara Islands · Nala Maldives</p></div></div>
+ <div class="top-tag">Reception flight operations</div>
+</header>
+<main class="wrap">
+ <div class="intro">
+  <div><h2>Build one flight message</h2><p>Paste the four passenger lists separately. The builder combines them into one WhatsApp-ready ARR / DEP message in your reception format.</p></div>
+ </div>
+ <div class="step"><span><b>1</b> Flight plan</span><span><b>2</b> Four passenger lists</span><span><b>3</b> Generate & copy</span></div>
+
+ <section class="card">
+  <div class="cardhead"><div><h3>Flight plan / header</h3><p>Paste the TMA flight plan here. You can also fill the fields manually.</p></div><span class="pill">Flight details</span></div>
+  <div class="field"><label for="plan">TMA flight plan text</label><textarea id="plan" class="small" placeholder="Example: FLT-557 (MAZ) ETA VARI @14:25&#10;MLE-JWK-MLE"></textarea><div class="hint">The plan may include departure information. Paste it here; use the four boxes below for passenger names.</div></div>
+  <div class="row">
+   <div class="field"><label for="flight">Flight number</label><input id="flight" placeholder="FLT-557"></div>
+   <div class="field"><label for="code">Aircraft / code</label><input id="code" placeholder="MAZ"></div>
+   <div class="field"><label for="eta">ETA / time</label><input id="eta" placeholder="VARI @14:25"></div>
+   <div class="field"><label for="route">Route</label><input id="route" value="MLE-JWK-MLE"></div>
+  </div>
+  <div class="field"><label for="closing">Closing name / signature</label><input id="closing" value="Mishya"></div>
+ </section>
+
+ <div class="grid" style="margin-top:16px">
+  <section class="card">
+   <div class="cardhead"><div><h3>Jawakara arrival</h3><p>One booking per line. Keep guest names and GRO assignment.</p></div><span class="pill">JWK · ARR</span></div>
+   <div class="field"><label for="jarr">Paste Jawakara arrival bookings</label><textarea id="jarr" placeholder="MBP 150 - Mrs. Name & Mr. Name @GRO Name&#10;MBP 151 - Ms. Name & Mrs. Name @GRO Name"></textarea><div class="hint">Add villa number if it is not already in the booking reference. Add VIP note on the next line, e.g. VIP NOTE: ...</div></div>
+   <div class="field"><label for="jarrpax">Jawakara arrival passenger total (optional)</label><input id="jarrpax" type="number" min="0" placeholder="Auto count from booking names"></div>
+  </section>
+  <section class="card">
+   <div class="cardhead"><div><h3>Nala arrival</h3><p>Names only — no villa, GRO or VIP details.</p></div><span class="pill nala">NALA · ARR</span></div>
+   <div class="field"><label for="narr">Paste Nala arrival names</label><textarea id="narr" placeholder="FRANZISKA ZANDER&#10;LIANE KUESSNER&#10;ELKE WILMA TROGER"></textarea></div>
+   <div class="field"><label for="narrpax">Nala arrival passenger total (optional)</label><input id="narrpax" type="number" min="0" placeholder="Auto count names"></div>
+  </section>
+  <section class="card">
+   <div class="cardhead"><div><h3>Jawakara departure</h3><p>One booking per line. Include assigned GRO / Island Host.</p></div><span class="pill">JWK · DEP</span></div>
+   <div class="field"><label for="jdep">Paste Jawakara departure bookings</label><textarea id="jdep" placeholder="DWP 034 - Mr. Name & Mrs. Name @GRO Name&#10;MBV 260 - Mr. Name & Mrs. Name @GRO Name"></textarea><div class="hint">Include villa and VIP note when available from today's JAWA News.</div></div>
+   <div class="field"><label for="jdeppax">Jawakara departure passenger total (optional)</label><input id="jdeppax" type="number" min="0" placeholder="Auto count from booking names"></div>
+  </section>
+  <section class="card">
+   <div class="cardhead"><div><h3>Nala departure</h3><p>Names only — no additional resort information.</p></div><span class="pill nala">NALA · DEP</span></div>
+   <div class="field"><label for="ndep">Paste Nala departure names</label><textarea id="ndep" placeholder="TRACEY LINES&#10;JOHN TUNER&#10;TURID GAUKSAS BAKKER"></textarea></div>
+   <div class="field"><label for="ndeppax">Nala departure passenger total (optional)</label><input id="ndeppax" type="number" min="0" placeholder="Auto count names"></div>
+  </section>
+ </div>
+
+ <section class="card" style="margin-top:16px">
+  <div class="cardhead"><div><h3>Today's JAWA News reference</h3><p>Upload the daily file so it is attached to this working session. This version does not automatically read or match the file yet.</p></div><span class="pill">Daily reference</span></div>
+  <div class="upload"><input id="jawaFile" type="file" accept=".pdf,.xlsx,.xls,.csv,.txt,.doc,.docx"><div id="fileinfo" class="fileinfo">No JAWA News file selected</div></div>
+  <div class="warning">Use today's JAWA News to verify Jawakara villa, full booking names, GRO / Island Host and VIP notes. Paste those details into the Jawakara booking lines above before generating.</div>
+ </section>
+
+ <div class="actions">
+  <button class="btn primary" id="generate">Generate combined message</button>
+  <button class="btn secondary" id="copy">Copy complete message</button>
+  <button class="btn outline" id="select">Select message</button>
+  <button class="btn danger" id="clear">Clear passenger lists</button>
+ </div>
+
+ <section class="card preview">
+  <div class="previewtop"><h3>WhatsApp message preview</h3><span class="pill">One message per flight</span></div>
+  <div class="counts" id="counts"></div>
+  <div id="output" aria-live="polite">Your combined flight message will appear here.</div>
+  <div class="status" id="status">Paste the four lists, then select Generate combined message.</div>
+ </section>
+ <div class="footer">TMW Flight Message Builder · Reception use</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function lines(id){return $(id).value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)}
+function stripNumber(s){return s.replace(/^\s*\d+\s*[.)-]\s*/,'').trim()}
+function nameCount(text){
+ const entries=text.split(/\r?\n/).map(stripNumber).map(x=>x.trim()).filter(Boolean);
+ return entries.filter(x=>!/^VIP\s*NOTE\s*:/i.test(x)&&!/^NOTE\s*:/i.test(x)).length;
+}
+function bookingCount(text, override){
+ if(override!=='' && Number.isFinite(Number(override))) return Math.max(0,Number(override));
+ // Count distinct guest titles in each booking line. Handles booking code before hyphen and names separated by &, commas or "and".
+ let count=0;
+ text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).forEach(line=>{
+  if(/^(VIP\s*NOTE|NOTE)\s*:/i.test(line)) return;
+  const body=line.replace(/^[^-–—]+[-–—]\s*/,'');
+  const matches=body.match(/\b(?:Mr\.?|Mrs\.?|Ms\.?|Miss|Mstr\.?|Master|Inf\.?|Infant|Dr\.?)\s*/gi);
+  if(matches&&matches.length) count+=matches.length;
+  else count+=1;
+ });
+ return count;
+}
+function getHeader(){
+ const plan=$('plan').value;
+ let flight=$('flight').value.trim(),code=$('code').value.trim(),eta=$('eta').value.trim(),route=$('route').value.trim();
+ if(!flight){const m=plan.match(/\b(?:FLT[-\s]?)?\d{3,4}\b/i);if(m)flight=m[0].toUpperCase().replace(/^(\d)/,'FLT-$1').replace(/FLT-?(\d)/,'FLT-$1')}
+ if(!code){const m=plan.match(/\(([^)]+)\)/);if(m)code=m[1].trim()}
+ if(!eta){const m=plan.match(/(?:ETA\s*)?([A-Z]{3,5}\s*@\s*\d{1,2}:\d{2})/i);if(m)eta=m[1].replace(/\s+/g,' ').toUpperCase()}
+ if(!route){const m=plan.match(/\b[A-Z]{3}-[A-Z]{3}(?:-[A-Z]{3})?\b/i);if(m)route=m[0].toUpperCase()}
+ return {flight:flight||'FLT-___',code:code||'___',eta:eta||'ETA ___ @__:__',route:route||'MLE-JWK-MLE'};
+}
+function makeMessage(){
+ const h=getHeader();
+ const ja=lines('jarr'),na=lines('narr'),jd=lines('jdep'),nd=lines('ndep');
+ const jap=bookingCount($('jarr').value,$('jarrpax').value);
+ const nap=$('narrpax').value!==''?Number($('narrpax').value):nameCount($('narr').value);
+ const jdp=bookingCount($('jdep').value,$('jdeppax').value);
+ const ndp=$('ndeppax').value!==''?Number($('ndeppax').value):nameCount($('ndep').value);
+ const arr=jap+nap,dep=jdp+ndp;
+ const out=[];
+ out.push(`ARR / DEP ${h.flight}${h.code?`(${h.code})`:''} ${h.eta}`);
+ out.push('');
+ out.push(h.route);
+ out.push('');
+ if(ja.length||na.length){
+  out.push(`ARR: ${arr}PAX`);out.push('');
+  out.push(...ja);
+  if(na.length){if(ja.length)out.push('');out.push('-NALA ARR-');out.push(...na)}
+  out.push('');
+ }
+ if(jd.length||nd.length){
+  out.push(`DEP : ${dep}PAX`);out.push('');
+  out.push(...jd);
+  if(nd.length){if(jd.length)out.push('');out.push(`NALA DEP : ${ndp}PAX`);out.push(...nd)}
+  out.push('');
+ }
+ const closing=$('closing').value.trim();if(closing)out.push(`-${closing}-`);
+ $('output').textContent=out.join('\n').replace(/\n{3,}/g,'\n\n');
+ $('counts').innerHTML=`<span class="count">Jawakara ARR <strong>${jap}</strong></span><span class="count">Nala ARR <strong>${nap}</strong></span><span class="count">Jawakara DEP <strong>${jdp}</strong></span><span class="count">Nala DEP <strong>${ndp}</strong></span><span class="count">Total <strong>${arr+dep} PAX</strong></span>`;
+ $('status').textContent=`Message generated. Arrival: ${arr} PAX · Departure: ${dep} PAX. Please check names, GRO assignments and today's VIP notes before sending.`;
+}
+$('generate').addEventListener('click',makeMessage);
+$('copy').addEventListener('click',async()=>{
+ const text=$('output').textContent;
+ if(!text||text.includes('will appear here')){ $('status').textContent='Generate the message first.';return}
+ try{await navigator.clipboard.writeText(text);$('status').textContent='Complete message copied. Paste it into your WhatsApp group.'}
+ catch(e){const range=document.createRange();range.selectNodeContents($('output'));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);$('status').textContent='Message selected. Press Copy on your device.'}
+});
+$('select').addEventListener('click',()=>{const range=document.createRange();range.selectNodeContents($('output'));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);$('status').textContent='Message selected.'});
+$('clear').addEventListener('click',()=>{['jarr','narr','jdep','ndep','jarrpax','narrpax','jdeppax','ndeppax'].forEach(id=>$(id).value='');$('output').textContent='Your combined flight message will appear here.';$('counts').innerHTML='';$('status').textContent='Passenger lists cleared.'});
+$('jawaFile').addEventListener('change',e=>{const f=e.target.files[0];$('fileinfo').textContent=f?`${f.name} · ${(f.size/1024).toFixed(1)} KB · selected for today's reference`:'No JAWA News file selected'});
+// Keep the flight heading fields editable while extracting what is possible from the pasted plan.
+$('plan').addEventListener('input',()=>{const h=getHeader();if(!$('flight').value)$('flight').value=h.flight==='FLT-___'?'':h.flight;if(!$('code').value)$('code').value=h.code==='___'?'':h.code;if(!$('eta').value)$('eta').value=h.eta==='ETA ___ @__:__'?'':h.eta;if(!$('route').value)$('route').value=h.route});
+</script>
+</body>
+</html>
